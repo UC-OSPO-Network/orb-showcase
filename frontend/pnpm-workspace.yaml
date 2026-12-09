@@ -1,3 +1,11 @@
 allowBuilds:
   # Only used by the ESLint import plugin; its prebuilt binding comes as an optional dependency.
   unrs-resolver: false
+
+# Security floors for transitive dependencies (Dependabot alerts #78, #110, #113, #140, #194 to #198).
+# next 15 pins postcss 8.4.31; eslint pulls in older cross-spawn and minimatch.
+# Remove an entry once the packages that pull it in ship the fixed version themselves.
+overrides:
+  "postcss@<8.5.23": "^8.5.32"
+  "cross-spawn@<7.1.1": "^7.1.1"
+  "minimatch@>=7.0.0 <11.0.8": "^11.0.8"
