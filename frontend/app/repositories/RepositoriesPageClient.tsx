@@ -18,6 +18,7 @@ type Repository = {
   license?: string;
   owner?: string;
   contributors?: number;
+  stargazers_count?: number;
   created_at?: string;
   updated_at?: string;
   pushed_at?: string;
@@ -84,6 +85,7 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
   // Fetch all repositories once on mount
   const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
+  const [sortBy, setSortBy] = useState("updated");
 
   useEffect(() => {
     let ignore = false;
@@ -94,7 +96,7 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
         const res = await fetch(`${apiUrl}/repositories`);
         const data = await res.json();
         if (!ignore) setRepositories(data);
-      } catch (e) {
+      } catch {
         if (!ignore) setIsError(true);
       } finally {
         if (!ignore) setIsLoading(false);
@@ -102,7 +104,7 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
     }
     if (repositories.length === 0) fetchRepos();
     return () => { ignore = true; };
-  }, [setRepositories, repositories.length]);
+  }, [apiUrl, setRepositories, repositories.length]);
 
   // Sync search param to state
   useEffect(() => {
@@ -127,13 +129,24 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
       );
       result = fuzzy.map(r => r.obj);
     }
+    result = [...result].sort((a, b) => {
+      if (sortBy === "stars") {
+        return (b.stargazers_count ?? 0) - (a.stargazers_count ?? 0);
+      }
+      if (sortBy === "name") {
+        return a.full_name.localeCompare(b.full_name);
+      }
+      const aUpdated = new Date(a.pushed_at ?? a.updated_at ?? 0).getTime();
+      const bUpdated = new Date(b.pushed_at ?? b.updated_at ?? 0).getTime();
+      return bUpdated - aUpdated;
+    });
     return result;
-  }, [repositories, universitiesSelected, languagesSelected, licensesSelected, ownersSelected, topicsSelected, searchTerm]);
+  }, [repositories, universitiesSelected, languagesSelected, licensesSelected, ownersSelected, topicsSelected, searchTerm, sortBy]);
 
   // Pagination state
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(20);
-  React.useEffect(() => { setPage(1); }, [searchTerm, universitiesSelected, languagesSelected, licensesSelected, ownersSelected, repositories]);
+  React.useEffect(() => { setPage(1); }, [searchTerm, universitiesSelected, languagesSelected, licensesSelected, ownersSelected, topicsSelected, repositories, sortBy]);
   const totalItems = filteredRepositories.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const pagedRepositories = React.useMemo(() =>
@@ -150,6 +163,7 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
     setLicensesSelected([]);
     setOwnersSelected([]);
     setTopicsSelected([]);
+    setSortBy("updated");
     setPage(1);
   };
 
@@ -160,7 +174,22 @@ export function RepositoriesPageClient({ apiUrl }: RepositoriesPageClientProps) 
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-4">
             <h1 className="text-3xl font-bold text-sky-800 flex-1 truncate">Browse Repositories</h1>
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-         
+              <div className="flex items-center gap-2 md:ml-auto md:order-1 order-2">
+                <label htmlFor="repository-sort" className="text-gray-600 text-sm">
+                  Sort by
+                </label>
+                <select
+                  id="repository-sort"
+                  aria-label="Sort repositories"
+                  className="h-8 text-sm border-gray-300 rounded-md border px-2 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  value={sortBy}
+                  onChange={e => setSortBy(e.target.value)}
+                >
+                  <option value="updated">Recently updated</option>
+                  <option value="stars">Most stars</option>
+                  <option value="name">Name A-Z</option>
+                </select>
+              </div>
               <div className="flex items-center gap-2 md:ml-auto md:order-2 order-1">
                 <span className="text-gray-600 text-sm">Show</span>
                 <select
